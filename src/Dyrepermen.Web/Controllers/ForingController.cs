@@ -105,12 +105,12 @@ public sealed class ForingController : Controller
             Historikk = await _foring.HentFor(dyrId, ct)
         };
 
-        // Forhandsutfyll mengde fra forplanen. Mangler vektgrunnlag, star
-        // feltet tomt - ikke 0.
+        // Forhandsutfyll mengde fra forplanen. Mangler vekt eller
+        // fodselsdato, star feltet tomt - ikke 0.
         if (dyr.ForplanAktiv)
         {
             var plan = await _forplan.BeregnAktiv(dyrId, ct);
-            if (plan is { HarPlan: true, ManglerVekt: false })
+            if (plan is { HarPlan: true, ManglerGrunnlag: false })
             {
                 var fordeling = Maltidsfordeling.Fordel(
                     plan.GramPerDag, plan.AntallMaltider);

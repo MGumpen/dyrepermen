@@ -108,7 +108,8 @@
                                 <span class="hoyre d-flex gap-2">
                                     <a asp-action="Rediger" asp-route-id="@n.Id">Endre</a>
                                     <form method="post" asp-action="Slett" asp-route-id="@n.Id"
-                                          onsubmit="return confirm('Slette notatet «@n.Tittel»?');">
+                                          onsubmit="return confirm(this.dataset.sporsmal);"
+                                          data-sporsmal="Slette notatet «@n.Tittel»?">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="btn-lenke-fare">Slett</button>
                                     </form>
@@ -156,7 +157,8 @@
                             <span class="hoyre d-flex gap-2">
                                 <a asp-action="Rediger" asp-route-id="@n.Id">Endre</a>
                                 <form method="post" asp-action="Slett" asp-route-id="@n.Id"
-                                      onsubmit="return confirm('Slette notatet «@n.Tittel»?');">
+                                      onsubmit="return confirm(this.dataset.sporsmal);"
+                                      data-sporsmal="Slette notatet «@n.Tittel»?">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn-lenke-fare">Slett</button>
                                 </form>

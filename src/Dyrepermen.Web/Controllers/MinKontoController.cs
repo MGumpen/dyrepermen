@@ -142,6 +142,9 @@ public sealed class MinKontoController : Controller
             SlettResultat.MaBekrefteHusstandsletting =>
                 "Du er eneste medlem. Kryss av for at husstanden og alle "
                 + "data slettes.",
+            SlettResultat.SisteBeboerMedGjester =>
+                "Du er eneste beboer i en husstand med gjester. Legg til en "
+                + "beboer til, eller fjern gjestene, før du sletter kontoen.",
             _ => "Kontoen kunne ikke slettes."
         });
 
@@ -163,7 +166,7 @@ public sealed class MinKontoController : Controller
             return null;
         }
 
-        var (sisteMedlem, antallDyr) =
+        var (sisteMedlem, antallDyr, sisteBeboerI) =
             await _konto.Slettekonsekvens(brukerId.Value, ct);
 
         return new MinKontoVm
@@ -176,7 +179,8 @@ public sealed class MinKontoController : Controller
             Slett = new SlettKontoVm
             {
                 ErSisteMedlem = sisteMedlem,
-                AntallDyr = antallDyr
+                AntallDyr = antallDyr,
+                SisteBeboerI = sisteBeboerI
             }
         };
     }

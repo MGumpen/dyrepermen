@@ -232,7 +232,8 @@
                                         <form method="post" asp-action="Avslutt"
                                               asp-route-dyrId="@Model.DyrId"
                                               asp-route-medisinId="@m.Id"
-                                              onsubmit="return confirm('Avslutte @m.Navn?');">
+                                              onsubmit="return confirm(this.dataset.sporsmal);"
+                                              data-sporsmal="Avslutte @m.Navn?">
                                             @Html.AntiForgeryToken()
                                             <button type="submit"
                                                     class="btn btn-link btn-sm text-body-secondary p-0">

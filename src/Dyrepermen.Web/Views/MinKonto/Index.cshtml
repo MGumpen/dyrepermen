@@ -147,38 +147,53 @@
                 Det finnes ingen angrefrist. Sletting er endelig.
             </p>
 
-            <form method="post" asp-action="Slett">
-                @Html.AntiForgeryToken()
-
-                <div class="mb-2">
-                    <label asp-for="Slett.Passord" class="form-label"></label>
-                    @* Passord ma tastes pa nytt. Enheten kan sta ulast, og
-                       vedvarende innlogging i 30 dager gjor dette viktigere,
-                       ikke mindre viktig. *@
-                    <input asp-for="Slett.Passord" class="form-control"
-                           autocomplete="current-password" />
-                    <span asp-validation-for="Slett.Passord" class="text-danger small"></span>
+            @if (s.SisteBeboerI.Count > 0)
+            {
+                @* Skjemaet vises ikke. Da slipper man a skrive passordet for
+                   a fa vite at det ikke gar. Se ADR 0021. *@
+                <div class="alert alert-warning py-2 mb-0" role="alert">
+                    <strong>Du er eneste beboer i @string.Join(" og ", s.SisteBeboerI).</strong>
+                    Gjestene kan ikke styre husstanden uten deg. Legg til en
+                    beboer til, eller fjern gjestene, før du sletter kontoen.
+                    <a class="alert-link" asp-controller="Innstilling"
+                       asp-action="Index">Gå til innstillinger</a>
                 </div>
+            }
+            else
+            {
+                <form method="post" asp-action="Slett">
+                    @Html.AntiForgeryToken()
 
-                <div class="mb-3">
-                    <label asp-for="Slett.Bekreftelse" class="form-label"></label>
-                    <input asp-for="Slett.Bekreftelse" class="form-control"
-                           autocomplete="off" placeholder="SLETT" />
-                    <span asp-validation-for="Slett.Bekreftelse" class="text-danger small"></span>
-                </div>
-
-                @if (s.ErSisteMedlem)
-                {
-                    <div class="form-check mb-3">
-                        <input asp-for="Slett.BekrefterHusstandsletting" class="form-check-input" />
-                        <label asp-for="Slett.BekrefterHusstandsletting" class="form-check-label"></label>
+                    <div class="mb-2">
+                        <label asp-for="Slett.Passord" class="form-label"></label>
+                        @* Passord ma tastes pa nytt. Enheten kan sta ulast, og
+                           vedvarende innlogging i 30 dager gjor dette viktigere,
+                           ikke mindre viktig. *@
+                        <input asp-for="Slett.Passord" class="form-control"
+                               autocomplete="current-password" />
+                        <span asp-validation-for="Slett.Passord" class="text-danger small"></span>
                     </div>
-                }
 
-                <button type="submit" class="btn btn-danger btn-sm">
-                    Slett kontoen min permanent
-                </button>
-            </form>
+                    <div class="mb-3">
+                        <label asp-for="Slett.Bekreftelse" class="form-label"></label>
+                        <input asp-for="Slett.Bekreftelse" class="form-control"
+                               autocomplete="off" placeholder="SLETT" />
+                        <span asp-validation-for="Slett.Bekreftelse" class="text-danger small"></span>
+                    </div>
+
+                    @if (s.ErSisteMedlem)
+                    {
+                        <div class="form-check mb-3">
+                            <input asp-for="Slett.BekrefterHusstandsletting" class="form-check-input" />
+                            <label asp-for="Slett.BekrefterHusstandsletting" class="form-check-label"></label>
+                        </div>
+                    }
+
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        Slett kontoen min permanent
+                    </button>
+                </form>
+            }
         </div>
     </section>
 

@@ -62,7 +62,11 @@ public sealed class HjemController : Controller
         // kunne en faneside som har statt apen siden i gar skrevet en porsjon
         // som ikke lenger stemmer med planen - og for en valp endrer den seg
         // hver gang vekten registreres.
-        int? porsjon = plan is { HarPlan: true, ManglerVekt: false }
+        //
+        // Mangler grunnlaget - vekt til en prosentplan, fodselsdato til en
+        // tabell - er porsjonen 0, og databasen avviser 0 gram. Maltidet er
+        // gitt likevel, sa det logges uten mengde.
+        int? porsjon = plan is { HarPlan: true, ManglerGrunnlag: false }
             ? plan.PorsjonGram
             : null;
 

@@ -3,6 +3,7 @@ using Dyrepermen.Application.Dtos;
 using Dyrepermen.Application.Extensions;
 using Dyrepermen.Application.Interfaces;
 using Dyrepermen.Domain.Entities;
+using Dyrepermen.Domain.Enums;
 using Dyrepermen.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -159,9 +160,27 @@ public sealed class KontoService : IKontoService
         return JsonSerializer.Serialize(data, Format);
     }
 
-    public async Task<(bool ErSisteMedlem, int AntallDyr)> Slettekonsekvens(
-        int brukerId, CancellationToken ct)
+    /// <summary>
+    /// Husstander der brukeren er eneste beboer, men ikke eneste medlem. Etter
+    /// slettingen ville bare gjestene statt igjen, og de kan verken endre
+    /// innstillinger, legge til medlemmer eller slette husstanden. Samme regel
+    /// som i HusstandService.FjernMedlem.
+    /// </summary>
+    private IQueryable<Husstandsmedlemskap> SisteBeboerMedGjester(int brukerId)
+        => _db.Husstandsmedlemskap
+            .Where(m => m.BrukerId == brukerId && m.Rolle == Husstandsrolle.Beboer)
+            .Where(m => m.Husstand.Medlemskap.Count > 1)
+            .Where(m => !m.Husstand.Medlemskap.Any(
+                a => a.BrukerId != brukerId && a.Rolle == Husstandsrolle.Beboer));
+
+    public async Task<(bool ErSisteMedlem, int AntallDyr, IReadOnlyList<string> SisteBeboerI)>
+        Slettekonsekvens(int brukerId, CancellationToken ct)
     {
+        var sisteBeboerI = await SisteBeboerMedGjester(brukerId)
+            .Select(m => m.Husstand.Navn)
+            .OrderBy(navn => navn)
+            .ToListAsync(ct);
+
         // Husstander der denne brukeren er ENESTE medlem forsvinner ved
         // sletting. Er hun bare gjest hos noen andre, rores ikke den.
         var alene = await _db.Husstandsmedlemskap
@@ -172,14 +191,14 @@ public sealed class KontoService : IKontoService
 
         if (alene.Count == 0)
         {
-            return (false, 0);
+            return (false, 0, sisteBeboerI);
         }
 
         var dyr = await _db.Dyr
             .IgnoreQueryFilters()
             .CountAsync(d => alene.Contains(d.HusstandId), ct);
 
-        return (true, dyr);
+        return (true, dyr, sisteBeboerI);
     }
 
     public async Task<string?> HentTelefon(int brukerId, CancellationToken ct)
@@ -221,6 +240,14 @@ public sealed class KontoService : IKontoService
         if (!await _brukere.CheckPasswordAsync(bruker, passord))
         {
             return SlettResultat.FeilPassord;
+        }
+
+        // For bekreftelsen av husstandsletting: avkrysningen gjelder nar man
+        // er alene. Her er det andre som mister noe, og da ma beboeren selv
+        // rydde opp forst - gi husstanden videre eller fjerne gjestene.
+        if (await SisteBeboerMedGjester(brukerId).AnyAsync(ct))
+        {
+            return SlettResultat.SisteBeboerMedGjester;
         }
 
         // Husstander der hun er eneste medlem. De blir utilgjengelige for

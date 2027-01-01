@@ -149,7 +149,8 @@
             <form method="post" asp-action="Slett" asp-route-id="@Model.Id">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-outline-danger btn-sm"
-                        onclick="return confirm('Slette @Model.Navn?')">
+                        onclick="return confirm(this.dataset.sporsmal);"
+                        data-sporsmal="Slette @Model.Navn?">
                     Slett @Model.Navn
                 </button>
             </form>

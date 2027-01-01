@@ -105,7 +105,8 @@
                             <span class="hoyre">
                                 <form method="post" asp-action="FjernMedlem"
                                       asp-route-brukerId="@m.BrukerId"
-                                      onsubmit="return confirm('@(m.ErDegSelv ? "Forlate husstanden?" : $"Fjerne {m.Visningsnavn}?")');">
+                                      onsubmit="return confirm(this.dataset.sporsmal);"
+                                      data-sporsmal="@(m.ErDegSelv ? "Forlate husstanden?" : $"Fjerne {m.Visningsnavn}?")">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn-lenke-fare">
                                         @(m.ErDegSelv ? "Forlat" : "Fjern")

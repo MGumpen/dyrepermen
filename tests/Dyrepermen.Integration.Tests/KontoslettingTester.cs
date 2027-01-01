@@ -1,4 +1,6 @@
+using System.Net;
 using Dyrepermen.Domain.Entities;
+using Dyrepermen.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Dyrepermen.Integration.Tests;
@@ -70,5 +72,133 @@ public sealed class KontoslettingTester : IAsyncLifetime
         Assert.False(await etter.Users.AnyAsync(
             u => u.NormalizedEmail == epost.ToUpperInvariant()));
         Assert.False(await etter.Husstand.AnyAsync(h => h.Id == husstandId));
+    }
+
+    private async Task<int> HusstandTil(string epost)
+    {
+        await using var db = _fixture.LagContext(husstandId: 0);
+        return await db.Husstandsmedlemskap
+            .Where(m => m.Bruker.Email == epost)
+            .Select(m => m.HusstandId)
+            .SingleAsync();
+    }
+
+    private async Task<int> LeggTil(int husstandId, Husstandsrolle rolle)
+    {
+        await using var db = _fixture.LagContext(husstandId: 0);
+        var medlemskap = new Husstandsmedlemskap
+        {
+            HusstandId = husstandId,
+            Rolle = rolle,
+            Bruker = new Bruker
+            {
+                Visningsnavn = "Medlem",
+                UserName = $"medlem-{Guid.NewGuid():N}",
+                SecurityStamp = Guid.NewGuid().ToString()
+            }
+        };
+        db.Husstandsmedlemskap.Add(medlemskap);
+        await db.SaveChangesAsync();
+        return medlemskap.BrukerId;
+    }
+
+    /// <summary>
+    /// Tokenet hentes fra innstillingene: er slettingen sperret, viser
+    /// kontosiden ikke skjemaet, og serveren skal si nei likevel.
+    /// </summary>
+    private static Task<HttpResponseMessage> Slett(
+        Skjemaklient klient, bool bekreftHusstand = false)
+        => klient.Post("/konto/slett", new Dictionary<string, string>
+        {
+            ["Slett.Passord"] = "Passord123",
+            ["Slett.Bekreftelse"] = "SLETT",
+            ["Slett.BekrefterHusstandsletting"] = bekreftHusstand ? "true" : "false"
+        }, tokenFra: "/innstillinger");
+
+    private async Task<bool> Finnes(string epost)
+    {
+        await using var db = _fixture.LagContext(husstandId: 0);
+        return await db.Users.AnyAsync(u => u.Email == epost);
+    }
+
+    /// <summary>
+    /// Gjester kan verken endre innstillinger eller legge til medlemmer. Star
+    /// de igjen alene, er husstanden last for alltid. Se ADR 0021.
+    /// </summary>
+    [Fact]
+    public async Task Siste_beboer_kan_ikke_slette_kontoen_mens_gjestene_er_igjen()
+    {
+        var epost = $"siste-{Guid.NewGuid():N}@example.test";
+        var klient = await Testoppsett.InnloggetKlient(_app, epost);
+        var husstandId = await HusstandTil(epost);
+        var gjestId = await LeggTil(husstandId, Husstandsrolle.Gjest);
+
+        // Siden sier fra for noen skriver passordet sitt.
+        var side = WebUtility.HtmlDecode(
+            await (await klient.Hent("/konto")).Content.ReadAsStringAsync());
+        Assert.Contains("Du er eneste beboer i Testhusstanden.", side);
+        Assert.DoesNotContain("Slett.Passord", side);
+
+        // Avkrysningen for a slette husstanden hjelper ikke. Den gjelder nar
+        // man er alene, og gjestene har ikke samtykket til noe.
+        var svar = await Slett(klient, bekreftHusstand: true);
+
+        Assert.Equal(HttpStatusCode.OK, svar.StatusCode);
+        Assert.Contains("eneste beboer", await Skjemaklient.Feilmeldinger(svar));
+        Assert.True(await Finnes(epost));
+
+        // Utveien meldingen peker pa: uten gjester er hun eneste medlem, og
+        // den vanlige slettingen gjelder.
+        var fjernet = await klient.Post(
+            $"/innstillinger/medlem/{gjestId}/fjern", [], tokenFra: "/innstillinger");
+        Assert.True(Skjemaklient.GikkGjennom(fjernet));
+
+        Assert.True(Skjemaklient.GikkGjennom(await Slett(klient, bekreftHusstand: true)));
+        Assert.False(await Finnes(epost));
+    }
+
+    [Fact]
+    public async Task Beboer_kan_slette_kontoen_nar_en_annen_beboer_blir_igjen()
+    {
+        var epost = $"en-av-to-{Guid.NewGuid():N}@example.test";
+        var klient = await Testoppsett.InnloggetKlient(_app, epost);
+        var husstandId = await HusstandTil(epost);
+        await LeggTil(husstandId, Husstandsrolle.Gjest);
+        await LeggTil(husstandId, Husstandsrolle.Beboer);
+
+        Assert.True(Skjemaklient.GikkGjennom(await Slett(klient)));
+
+        Assert.False(await Finnes(epost));
+        await using var db = _fixture.LagContext(husstandId: 0);
+        Assert.Equal(2, await db.Husstandsmedlemskap.CountAsync(m => m.HusstandId == husstandId));
+    }
+
+    /// <summary>
+    /// A vaere gjest et annet sted stopper ingenting: den husstanden har sin
+    /// egen beboer.
+    /// </summary>
+    [Fact]
+    public async Task Gjest_i_en_annen_husstand_kan_slette_kontoen()
+    {
+        var epost = $"gjest-{Guid.NewGuid():N}@example.test";
+        var klient = await Testoppsett.InnloggetKlient(_app, epost);
+
+        var annen = await _fixture.OpprettHusstand("Naboen");
+        await LeggTil(annen, Husstandsrolle.Beboer);
+
+        await using (var db = _fixture.LagContext(husstandId: 0))
+        {
+            db.Husstandsmedlemskap.Add(new Husstandsmedlemskap
+            {
+                HusstandId = annen,
+                BrukerId = await db.Users.Where(u => u.Email == epost)
+                    .Select(u => u.Id).SingleAsync(),
+                Rolle = Husstandsrolle.Gjest
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(Skjemaklient.GikkGjennom(await Slett(klient, bekreftHusstand: true)));
+        Assert.False(await Finnes(epost));
     }
 }

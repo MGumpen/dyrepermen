@@ -482,28 +482,14 @@
                                 over – begge veier.
                             </div>
                         </div>
-
-                        <div class="mb-2">
-                            <label asp-for="Ny.Prosent" class="form-label">
-                                Prosent av kroppsvekt
-                            </label>
-                            <input asp-for="Ny.Prosent" class="form-control"
-                                   inputmode="decimal" placeholder="5,0" />
-                            <span asp-validation-for="Ny.Prosent" class="text-danger small"></span>
-                            <div class="form-text">Bruk komma: 5,0</div>
-                        </div>
-
-                        <div class="mb-2">
-                            <label asp-for="Ny.Fornavn" class="form-label">
-                                Navn på fôret som måles etter vekt
-                            </label>
-                            <input asp-for="Ny.Fornavn" class="form-control"
-                                   list="fornavnforslag" autocomplete="off" />
-                        </div>
                     </div>
 
-                    @* --- Prosentmetoden ------------------------------------ *@
-                    <div class="mb-2" data-metode="Prosent">
+                    @* --- Prosent og navn -----------------------------------
+                       Ett felt hver, delt av metodene. Sto de bade under
+                       innblandingen og under prosentmetoden, sendte
+                       nettleseren begge - ogsa det skjulte - og serveren
+                       leste det forste. Da ble det brukeren skrev, borte. *@
+                    <div class="mb-2" data-metode="Prosent" data-ved-blanding>
                         <label asp-for="Ny.Prosent" class="form-label"></label>
                         <input asp-for="Ny.Prosent" class="form-control"
                                inputmode="decimal" placeholder="5,0" />
@@ -511,8 +497,13 @@
                         <div class="form-text">Bruk komma: 5,0</div>
                     </div>
 
-                    <div class="mb-2" data-metode="Gram Prosent">
-                        <label asp-for="Ny.Fornavn" class="form-label"></label>
+                    <div class="mb-2" data-metode="Gram Prosent" data-ved-blanding>
+                        @* Blander planen to for, ma navnet si hvilket av dem
+                           det gjelder. *@
+                        <label asp-for="Ny.Fornavn" class="form-label">
+                            <span data-etikett="ett" hidden="@Model.Ny.Blander">Fôrets navn</span>
+                            <span data-etikett="blanding" hidden="@(!Model.Ny.Blander)">Navn på fôret som måles etter vekt</span>
+                        </label>
                         <input asp-for="Ny.Fornavn" class="form-control"
                                list="fornavnforslag" autocomplete="off" />
                         <span asp-validation-for="Ny.Fornavn" class="text-danger small"></span>
@@ -600,14 +591,22 @@
 
                 if (!avansert) forrigeEnkle = valgt;
 
-                document.querySelectorAll('[data-metode]').forEach(function (rad) {
-                    rad.hidden = rad.dataset.metode.split(' ').indexOf(valgt) === -1;
-                });
-
                 // Innblandingen hoerer til tabellmetoden, og bare nar bryteren
                 // star pa.
                 var blander = avansert && blandbryter && blandbryter.checked;
                 raforfelter.forEach(function (felt) { felt.hidden = !blander; });
+
+                // data-ved-blanding: feltet brukes ogsa av det foret som males
+                // etter vekt nar to for blandes.
+                document.querySelectorAll('[data-metode]').forEach(function (rad) {
+                    var iBruk = rad.dataset.metode.split(' ').indexOf(valgt) !== -1
+                        || (blander && rad.hasAttribute('data-ved-blanding'));
+                    rad.hidden = !iBruk;
+                });
+
+                document.querySelectorAll('[data-etikett]').forEach(function (etikett) {
+                    etikett.hidden = (etikett.dataset.etikett === 'blanding') !== !!blander;
+                });
 
                 // Velgeren sier det samme som den aktive knappen, og to
                 // kontroller for samme valg er en for mye.
