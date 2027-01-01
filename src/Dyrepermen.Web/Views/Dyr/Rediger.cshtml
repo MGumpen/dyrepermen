@@ -51,7 +51,8 @@
                 @if (Model.ProfilbildeId is not null)
                 {
                     <form method="post" asp-action="FjernProfilbilde" asp-route-dyrId="@Model.Id"
-                          onsubmit="return confirm('Fjerne bildet av @Model.Navn?');">
+                          onsubmit="return confirm(this.dataset.sporsmal);"
+                          data-sporsmal="Fjerne bildet av @Model.Navn?">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn-lenke-fare">Fjern bildet</button>
                     </form>
@@ -120,7 +121,8 @@
                 Chipnummeret forblir registrert.
             </p>
             <form method="post" asp-action="Deaktiver" asp-route-dyrId="@Model.Id"
-                  onsubmit="return confirm('Deaktivere @Model.Navn?');">
+                  onsubmit="return confirm(this.dataset.sporsmal);"
+                  data-sporsmal="Deaktivere @Model.Navn?">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-outline-danger btn-sm">
                     Deaktiver @Model.Navn

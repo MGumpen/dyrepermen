@@ -80,7 +80,8 @@
                                 <span class="d-flex gap-2 justify-content-end mt-1">
                                     <a asp-action="Rediger" asp-route-id="@p.Id">Endre</a>
                                     <form method="post" asp-action="Slett" asp-route-id="@p.Id"
-                                          onsubmit="return confirm('Slette forsikringen hos @p.Selskap?');">
+                                          onsubmit="return confirm(this.dataset.sporsmal);"
+                                          data-sporsmal="Slette forsikringen hos @p.Selskap?">
                                         @Html.AntiForgeryToken()
                                         <button type="submit" class="btn-lenke-fare">Slett</button>
                                     </form>

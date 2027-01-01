@@ -150,6 +150,10 @@ public sealed class MedisinService : IMedisinService
         bool bekreftet,
         CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        // Query-filteret er autorisasjonen, og den skjer for raden lases -
+        // en id fra en annen husstand skal ikke kunne holde en las her.
         var medisin = await _db.Medisin
             .SingleOrDefaultAsync(m => m.Id == medisinId && m.DyrId == dyrId, ct);
 
@@ -160,6 +164,15 @@ public sealed class MedisinService : IMedisinService
             return DoseResultat.FinnesIkke();
         }
 
+        // Las medisinraden for siste dose leses. To i husstanden som trykker
+        // samtidig, ville ellers begge funnet den samme siste dosen og begge
+        // fatt gi en til. Den andre venter her til den forste har committet,
+        // og ser da dosen den forste ga. Samme monster som
+        // BehandlingService.LoggDose, se ADR 0019.
+        await _db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM medisin WHERE id = {medisinId} FOR UPDATE", ct);
+
+        // Etter lasen, sa tiden i ko ikke regnes med.
         var na = DateTimeOffset.UtcNow;
 
         // Intervall 0 betyr ved behov - da finnes ingen for tidlig.
@@ -199,6 +212,7 @@ public sealed class MedisinService : IMedisinService
         });
 
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         _log.LogInformation("Dose logget for medisin {MedisinId}", medisinId);
 
         return DoseResultat.Lagret();

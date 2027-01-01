@@ -36,7 +36,11 @@ public interface IKontoService
     /// </summary>
     Task<bool> LagreTelefon(int brukerId, string? telefon, CancellationToken ct);
 
-    /// <summary>Antall dyr i husstanden, for varselet til siste medlem.</summary>
-    Task<(bool ErSisteMedlem, int AntallDyr)> Slettekonsekvens(
-        int brukerId, CancellationToken ct);
+    /// <summary>
+    /// Hva slettingen forer til: om husstanden forsvinner, og med hvor mange
+    /// dyr. SisteBeboerI er navnene pa husstander som ville statt igjen med
+    /// bare gjester - er den ikke tom, kan kontoen ikke slettes enna.
+    /// </summary>
+    Task<(bool ErSisteMedlem, int AntallDyr, IReadOnlyList<string> SisteBeboerI)>
+        Slettekonsekvens(int brukerId, CancellationToken ct);
 }

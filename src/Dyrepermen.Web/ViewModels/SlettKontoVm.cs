@@ -24,4 +24,10 @@ public sealed class SlettKontoVm
     public bool ErSisteMedlem { get; set; }
 
     public int AntallDyr { get; set; }
+
+    /// <summary>
+    /// Husstander som ville statt igjen med bare gjester. Er den ikke tom,
+    /// vises en forklaring i stedet for skjemaet. Serveren sperrer uansett.
+    /// </summary>
+    public IReadOnlyList<string> SisteBeboerI { get; set; } = [];
 }

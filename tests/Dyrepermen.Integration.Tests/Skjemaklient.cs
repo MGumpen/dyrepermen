@@ -71,6 +71,17 @@ public sealed partial class Skjemaklient
     }
 
     /// <summary>
+    /// Poster feltene i den rekkefolgen de star, med like navn i behold.
+    ///
+    /// Et skjema med to felter av samme navn sender begge, og modellbinderen
+    /// leser det forste. En Dictionary kan ikke uttrykke det, og en test som
+    /// bruker den ser derfor aldri feilen.
+    /// </summary>
+    public Task<HttpResponseMessage> PostFelter(
+        string sti, IEnumerable<KeyValuePair<string, string>> felter)
+        => _klient.PostAsync(sti, new FormUrlEncodedContent(felter));
+
+    /// <summary>
     /// Poster slik htmx gjor det: med HX-Request, som far handlingen til a
     /// svare med en delvisning i stedet for en omdirigering. Tokenet hentes
     /// fra <paramref name="tokenFra"/>.
